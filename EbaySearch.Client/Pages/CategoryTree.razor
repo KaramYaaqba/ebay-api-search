@@ -1,0 +1,90 @@
+<style>
+    .category-tree {
+        list-style-type: none;
+        padding-left: 0;
+        margin: 0;
+    }
+    .category-tree li {
+        margin: 0;
+        padding: 0;
+    }
+    .tree-node {
+        display: flex;
+        align-items: center;
+        border: 1px solid #ccc;
+        padding: 5px;
+        margin: 2px 0;
+        background-color: #f9f9f9;
+    }
+    .toggle-btn {
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 1rem;
+        margin-right: 5px;
+    }
+    .node-btn {
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 1rem;
+        text-align: left;
+        width: 100%;
+        padding: 5px;
+    }
+    .node-btn:hover {
+        color: #007bff;
+    }
+</style>
+
+<ul class="category-tree">
+    @foreach (var node in Nodes)
+    {
+        <li>
+            <div class="tree-node">
+                @if (node.ChildCategoryTreeNodes?.Any() == true)
+                {
+                    <button class="toggle-btn" @onclick="() => ToggleExpanded(node.Category.CategoryId)">
+                        @(IsExpanded(node.Category.CategoryId) ? "▼" : "►")
+                    </button>
+                }
+                <button class="node-btn" 
+                        @onclick:stopPropagation 
+                        @onclick="() => OnCategorySelected?.Invoke(node.Category)">
+                    @node.Category.CategoryName
+                </button>
+            </div>
+            @if (node.ChildCategoryTreeNodes?.Any() == true && IsExpanded(node.Category.CategoryId))
+            {
+                <CategoryTree Nodes="node.ChildCategoryTreeNodes" OnCategorySelected="OnCategorySelected" />
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter]
+    public List<CategoryTreeNode> Nodes { get; set; } = new List<CategoryTreeNode>();
+
+    [Parameter]
+    public Action<Category> OnCategorySelected { get; set; }
+
+    private Dictionary<string, bool> expandedStates = new Dictionary<string, bool>();
+
+    private bool IsExpanded(string categoryId)
+    {
+        return expandedStates.TryGetValue(categoryId, out var isExpanded) && isExpanded;
+    }
+
+    private void ToggleExpanded(string categoryId)
+    {
+        if (expandedStates.ContainsKey(categoryId))
+        {
+            expandedStates[categoryId] = !expandedStates[categoryId];
+        }
+        else
+        {
+            expandedStates[categoryId] = true;
+        }
+    }
+}

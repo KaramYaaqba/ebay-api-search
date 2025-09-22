@@ -1,0 +1,364 @@
+﻿@page "/"
+@attribute [Authorize]
+@inject HttpClient Http
+@inject IJSRuntime JS
+@inject ILocalStorageService LocalStorage
+
+<div class="content">
+    <!-- Search Input -->
+    <div class="input-group mb-3">
+        <input type="text" class="form-control form-control-lg" placeholder="Search for products..." @bind="SearchQuery">
+        @if (!isPolling)
+        {
+            <button class="btn btn-primary" @onclick="StartSearchPolling">Search</button>
+        }
+        else
+        {
+            <button class="btn btn-danger" @onclick="StopSearchPolling">Stop Search</button>
+        }
+    </div>
+
+    <!-- Filters Section -->
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">Filters</h5>
+            <div class="row">
+                <!-- Category Filter -->
+                <div class="col-md-3 mb-3">
+                    <label for="category">Category</label>
+                    @if (CategoryTreeRoot != null)
+                    {
+                        <CategoryTreeDropDown Nodes="CategoryTreeRoot.ChildCategoryTreeNodes" OnCategorySelected="HandleCategorySelected" />
+                    }
+                    else
+                    {
+                        <p>Loading categories...</p>
+                    }
+                </div>
+                <!-- Price Range Filters -->
+                <div class="col-md-3 mb-3">
+                    <label for="minPrice">Min Price</label>
+                    <input id="minPrice" type="number" class="form-control" @bind="minPrice" placeholder="e.g., 10" style="height: 44px;">
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="maxPrice">Max Price</label>
+                    <input id="maxPrice" type="number" class="form-control" @bind="maxPrice" placeholder="e.g., 50" style="height: 44px;">
+                </div>
+                <!-- Listing Type Filter -->
+                <div class="col-md-3 mb-3">
+                    <label for="listingType">Listing Type</label>
+                    <select id="listingType" class="form-control" @bind="selectedListingType" style="height: 44px;">
+                        <option value="">All</option>
+                        <option value="FIXED_PRICE">Buy It Now</option>
+                        <option value="AUCTION">Auction</option>
+                    </select>
+                </div>
+            </div>
+            <div class="row">
+                <!-- Sort Order Filter -->
+                <div class="col-md-6 mb-3">
+                    <label for="sortOrder">Sort Order</label>
+                    <select id="sortOrder" class="form-control" @bind="selectedSortOrder" style="height: 44px;">
+                        <option value="newlyListed">Newest</option>
+                        <option value="oldestListed">Oldest</option>
+                    </select>
+                </div>
+                <!-- Marketplace Filter -->
+                <div class="col-md-6 mb-3">
+                    <label for="marketplace">Marketplace</label>
+                    <select id="marketplace" class="form-control" @bind="selectedMarketplace" style="height: 44px;">
+                        @foreach (var market in Marketplaces)
+                        {
+                            <option value="@market.Id">@market.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <p style="color:red">@ErrorMessage</p>
+    }
+
+    <!-- Search Results -->
+        <!-- Search Results -->
+    <div class="mt-4">
+        <h5>Search Results</h5>
+       @* 
+        Assumes each item has properties like:
+            - Title, AffiliateUrl (or ImageUrl), Price, CurrentBidPrice, Currency
+            - BuyingOption (could contain "FIXED_PRICE", "AUCTION", or both)
+            - SellerUsername, SellerFeedbackScore, SellerFeedbackPercentage
+            - ItemCreationDate, ItemEndDate
+            - Url (to link to eBay)
+        *@
+        @if (Results != null)
+        {
+            foreach (var item in Results)
+            {
+
+                <div class="card mb-3">
+                    <div class="row g-0">
+                        <!-- Left column: product image -->
+                        <div class="col-md-2">
+                            <img src="@item.ImageUrl" 
+                                class="img-fluid rounded-start" 
+                                alt="Product Image" />
+                        </div>
+
+                        <!-- Right column: details -->
+                        <div class="col-md-10">
+                            <div class="card-body">
+                                <!-- Title -->
+                                <h5 class="card-title">@item.Title</h5>
+
+                                <!-- Auction vs. Buy It Now -->
+                                @if (item.BuyingOptions?.Contains("AUCTION") == true)
+                                {
+                                    <p class="card-text text-danger">
+                                        <strong>Auction</strong> | <strong>@item.Condition</strong>
+                                    </p>
+                                    @* Show current bid price, if available *@
+                                    @if (item.CurrentBidPrice != null)
+                                    {
+                                        <p class="card-text">
+                                            Current Bid: @($"{item.CurrentBidPrice} {item.Currency}")
+                                        </p>
+                                    }
+                                }
+
+                                @if (item.BuyingOptions?.Contains("FIXED_PRICE") == true)
+                                {
+                                    <p class="card-text text-success">
+                                        <strong>Buy It Now</strong> | <strong>@item.Condition</strong>
+                                    </p>
+                                    @if (!string.IsNullOrWhiteSpace(item.Price))
+                                    {
+                                        <p class="card-text">
+                                            Price: @($"{item.Price} {item.Currency}")
+                                        </p>
+                                    }
+                                }
+
+                                <!-- Seller Info (optional) -->
+                                @if (!string.IsNullOrEmpty(item.SellerUsername))
+                                {
+                                    <p class="card-text">
+                                        Seller: @item.SellerUsername
+                                        @if (!string.IsNullOrEmpty(item.SellerFeedbackPercentage))
+                                        {
+                                            <span> - Feedback: @(item.SellerFeedbackPercentage)%</span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(item.SellerFeedbackScore))
+                                        {
+                                            <span> - Feedback Score: @(item.SellerFeedbackScore)</span>
+                                        }
+                                    </p>
+                                }
+
+                                <!-- Listing Times (optional) -->
+                                @if (item.ItemCreationDate.HasValue)
+                                {
+                                    <p class="card-text">
+                                        Listed on: @item.ItemCreationDate.Value.ToString("yyyy-MM-dd HH:mm")
+                                    </p>
+                                }
+                                @if (item.ItemEndDate.HasValue)
+                                {
+                                    <p class="card-text">
+                                        Ends on: @item.ItemEndDate.Value.ToString("yyyy-MM-dd HH:mm")
+                                    </p>
+                                }
+
+                                <!-- Link to eBay -->
+                                <a href="@item.ItemWebUrl"
+                                target="_blank"
+                                class="btn btn-sm btn-primary">
+                                    View
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private string SearchQuery = "";
+    private List<ItemSummary>? Results;
+    private string? ErrorMessage;
+
+    // Filter properties
+    private decimal? minPrice;
+    private decimal? maxPrice;
+    private string selectedListingType = "";
+    private string selectedSortOrder = "newlyListed";
+    private string selectedMarketplace = "EBAY_GB";
+
+    private bool isPolling = false;
+    private CancellationTokenSource? pollingCts;
+    private string? previousResultsJson = null;
+
+    // Start polling every 10 seconds.
+    private async Task StartSearchPolling()
+    {
+        isPolling = true;
+        await JS.InvokeVoidAsync("playDing");
+        pollingCts = new CancellationTokenSource();
+        // Initial search immediately.
+        await PerformSearch();
+        while (!pollingCts.Token.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(20000, pollingCts.Token); // 20 seconds delay between searches
+            }
+            catch (TaskCanceledException)
+            {
+                break;
+            }
+            if (pollingCts.Token.IsCancellationRequested)
+            {
+                break;
+            }
+            await PerformSearch();
+        }
+    }
+
+    private void StopSearchPolling()
+    {
+        isPolling = false;
+        pollingCts?.Cancel();
+    }
+
+    private async Task PerformSearch()
+    {
+        ErrorMessage = null;
+        try
+        {
+            // Build query string with filters
+            var queryParams = new List<string>
+            {
+                $"query={Uri.EscapeDataString(SearchQuery)}"
+            };
+
+            if (selectedCategory != null)
+                queryParams.Add($"category={Uri.EscapeDataString(selectedCategory.CategoryId)}");
+            if (minPrice.HasValue)
+                queryParams.Add($"minPrice={minPrice.Value}");
+            if (maxPrice.HasValue)
+                queryParams.Add($"maxPrice={maxPrice.Value}");
+            if (!string.IsNullOrEmpty(selectedListingType))
+                queryParams.Add($"listingType={Uri.EscapeDataString(selectedListingType)}");
+            if (!string.IsNullOrEmpty(selectedSortOrder))
+                queryParams.Add($"sortOrder={Uri.EscapeDataString(selectedSortOrder)}");
+            if (!string.IsNullOrEmpty(selectedMarketplace))
+                queryParams.Add($"marketplace={Uri.EscapeDataString(selectedMarketplace)}");
+
+            var endpoint = $"/api/search?{string.Join("&", queryParams)}";
+            var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
+
+            // Add the Authorization header if needed...
+            var token = await LocalStorage.GetItemAsync<string>("authToken");
+            if (!string.IsNullOrEmpty(token))
+            {   
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token.ToString().Replace("\"",""));
+            }
+
+            var response = await Http.SendAsync(request);
+            if (response.IsSuccessStatusCode)
+            {
+                var newResults = await response.Content.ReadFromJsonAsync<List<ItemSummary>>();
+                var newResultsJson = JsonSerializer.Serialize(newResults);
+                if (previousResultsJson != null && previousResultsJson != newResultsJson)
+                {
+                    await JS.InvokeVoidAsync("playDing");
+                }
+                previousResultsJson = newResultsJson;
+                Results = newResults;
+                
+                // Clear the error on success
+                ErrorMessage = null;
+                await InvokeAsync(StateHasChanged);
+            }
+            else
+            {
+                // Set the error message, and force a UI update immediately.
+                ErrorMessage = await response.Content.ReadAsStringAsync();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+
+    private CategoryTreeNode CategoryTreeRoot;
+    private Category selectedCategory;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Ensure your API returns the complete category tree.
+        CategoryTreeRoot = await Http.GetFromJsonAsync<CategoryTreeNode>("api/categories");
+    }
+
+    private void HandleCategorySelected(Category category)
+    {
+        selectedCategory = category;
+        // For example, update your filter or display the selected category.
+        Console.WriteLine($"Selected Category: {category.CategoryName}");
+    }
+    // List of eBay marketplaces.
+    private List<Marketplace> Marketplaces = new()
+    {
+        new Marketplace { Id = "EBAY_AU", Name = "eBay Australia" },
+        new Marketplace { Id = "EBAY_AT", Name = "eBay Austria" },
+        new Marketplace { Id = "EBAY_BE", Name = "eBay Belgium" },
+        new Marketplace { Id = "EBAY_CA", Name = "eBay Canada" },
+        new Marketplace { Id = "EBAY_CH", Name = "eBay Switzerland" },
+        new Marketplace { Id = "EBAY_CN", Name = "eBay China" },
+        new Marketplace { Id = "EBAY_CZ", Name = "eBay Czechia" },
+        new Marketplace { Id = "EBAY_DE", Name = "eBay Germany" },
+        new Marketplace { Id = "EBAY_DK", Name = "eBay Denmark" },
+        new Marketplace { Id = "EBAY_ES", Name = "eBay Spain" },
+        new Marketplace { Id = "EBAY_FI", Name = "eBay Finland" },
+        new Marketplace { Id = "EBAY_FR", Name = "eBay France" },
+        new Marketplace { Id = "EBAY_GB", Name = "eBay United Kingdom" },
+        new Marketplace { Id = "EBAY_GR", Name = "eBay Greece" },
+        new Marketplace { Id = "EBAY_HK", Name = "eBay Hong Kong" },
+        new Marketplace { Id = "EBAY_HU", Name = "eBay Hungary" },
+        new Marketplace { Id = "EBAY_ID", Name = "eBay Indonesia" },
+        new Marketplace { Id = "EBAY_IE", Name = "eBay Ireland" },
+        new Marketplace { Id = "EBAY_IL", Name = "eBay Israel" },
+        new Marketplace { Id = "EBAY_IN", Name = "eBay India" },
+        new Marketplace { Id = "EBAY_IT", Name = "eBay Italy" },
+        new Marketplace { Id = "EBAY_JP", Name = "eBay Japan" },
+        new Marketplace { Id = "EBAY_MOTORS_US", Name = "eBay Motors US" },
+        new Marketplace { Id = "EBAY_MY", Name = "eBay Malaysia" },
+        new Marketplace { Id = "EBAY_NL", Name = "eBay Netherlands" },
+        new Marketplace { Id = "EBAY_NO", Name = "eBay Norway" },
+        new Marketplace { Id = "EBAY_NZ", Name = "eBay New Zealand" },
+        new Marketplace { Id = "EBAY_PE", Name = "eBay Peru" },
+        new Marketplace { Id = "EBAY_PH", Name = "eBay Philippines" },
+        new Marketplace { Id = "EBAY_PL", Name = "eBay Poland" },
+        new Marketplace { Id = "EBAY_PR", Name = "eBay Puerto Rico" },
+        new Marketplace { Id = "EBAY_PT", Name = "eBay Portugal" },
+        new Marketplace { Id = "EBAY_RU", Name = "eBay Russia" },
+        new Marketplace { Id = "EBAY_SE", Name = "eBay Sweden" },
+        new Marketplace { Id = "EBAY_SG", Name = "eBay Singapore" },
+        new Marketplace { Id = "EBAY_TH", Name = "eBay Thailand" },
+        new Marketplace { Id = "EBAY_TW", Name = "eBay Taiwan" },
+        new Marketplace { Id = "EBAY_US", Name = "eBay United States" },
+        new Marketplace { Id = "EBAY_VN", Name = "eBay Vietnam" },
+        new Marketplace { Id = "EBAY_ZA", Name = "eBay South Africa" }
+    };
+
+
+}

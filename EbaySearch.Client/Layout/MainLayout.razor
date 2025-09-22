@@ -1,0 +1,43 @@
+﻿@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager Navigation
+@inject ILocalStorageService LocalStorage
+@inject CustomAuthStateProvider AuthStateProvider
+
+<div class="container-fluid min-vh-100">
+    <AuthorizeView>
+        <Authorized>
+            <div class="row no-gutters min-vh-100">
+                <!-- Left-side Navigation Menu -->
+                <div class="col-md-3 bg-light">
+                    <NavMenu />
+                </div>
+                <!-- Right-side content area with logout button -->
+                <div class="col-md-9">
+                    <div class="d-flex justify-content-end my-2">
+                        <button class="btn btn-danger" @onclick="Logout">Logout</button>
+                    </div>
+                    @Body
+                </div>
+            </div>
+        </Authorized>
+        <NotAuthorized>
+            <!-- Display a login prompt if not authorized -->
+            <div class="d-flex justify-content-center align-items-center min-vh-100">
+                <div>
+                    <p>Please login to access this content</p>
+                    <a href="/login" class="btn btn-primary">Login</a>
+                </div>
+            </div>
+        </NotAuthorized>
+    </AuthorizeView>
+</div>
+
+@code {
+    private async Task Logout()
+    {
+        AuthStateProvider.MarkUserAsLoggedOut();
+        await LocalStorage.RemoveItemAsync("authToken");
+        Navigation.NavigateTo("login");
+    }
+}

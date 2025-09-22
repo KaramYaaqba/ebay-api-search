@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+
+<div class="container-fluid min-vh-100">
+    <div class="row no-gutters min-vh-100">
+        <!-- Left side: public content (login/register) -->
+        <div class="col-md-3 d-flex align-items-center justify-content-center">
+            <div class="p-4">
+                @Body
+            </div>
+        </div>
+        <!-- Right side: full-screen image -->
+        <div class="col-md-9 d-none d-md-block">
+            <img src="assets/right.png" alt="Decorative Image" style="width: 100%; height: 100vh; object-fit: fit;" />
+        </div>
+    </div>
+</div>

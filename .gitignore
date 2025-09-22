@@ -1,0 +1,81 @@
+# ---------------------
+# Visual Studio / .NET
+# ---------------------
+# Build results
+bin/
+obj/
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio Code workspace settings file
+.vscode/
+
+# Visual Studio cache files
+.vs/
+*.VC.db
+*.VC.VC.opendb
+
+# NuGet
+*.nupkg
+# Packages folder (if present)
+packages/
+# Uncomment if you keep packages in a packages folder
+# **/packages/*
+
+# .NET Core
+project.lock.json
+project.assets.json
+project.fragment.lock.json
+artifacts/
+
+# ASP.NET Scaffolding
+ScaffoldingReadMe.txt
+
+# StyleCop
+StyleCopReport.xml
+
+# Resharper
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# Windows image file caches
+Thumbs.db
+ehthumbs.db
+
+# Other logs and backups
+*.log
+*.bak
+
+# Ignore appsettings files with secrets
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/database/app.db
+
+# Keep template files for reference
+!**/appsettings.*.template
+# ---------------------
+# Blazor / Client-Side
+# ---------------------
+# Node modules (if you use npm or Yarn in the Blazor client)
+node_modules/
+
+# Bundler and minifier output
+*.bundle.*
+*.min.* 
+*.map
+
+# Yarn error log
+yarn-error.log
+
+# Angular or other frameworks (if applicable)
+dist/
+out-tsc/
+
+# ---------------------
+# End of .gitignore
+# ---------------------

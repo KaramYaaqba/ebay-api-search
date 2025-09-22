@@ -1,0 +1,16 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "EbayApi": {
+    "ClientId": "YOUR_EBAY_CLIENT_ID_HERE",
+    "ClientSecret": "YOUR_EBAY_CLIENT_SECRET_HERE"
+  },
+  "Jwt": {
+    "Secret": "YOUR_JWT_SECRET_KEY_HERE_MUST_BE_LONG_AND_SECURE"
+  }
+}
